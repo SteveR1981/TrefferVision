@@ -1,0 +1,65 @@
+name: Android-APK bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Capacitor-Projekt anlegen
+        run: |
+          mkdir -p app/www
+          cp index.html app/www/index.html
+          cd app
+          npm init -y >/dev/null
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap init "TrefferVision" de.stever1981.treffervision --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Kamera-Berechtigung eintragen
+        run: |
+          M=app/android/app/src/main/AndroidManifest.xml
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.WAKE_LOCK" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />#' $M
+          grep -n "permission\|uses-feature" $M
+
+      - name: APK bauen
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/TrefferVision.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrefferVision-apk
+          path: TrefferVision.apk
+
+      - name: Als Release veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: TrefferVision 1.0.${{ github.run_number }}
+          body: |
+            Android-App zum Installieren: TrefferVision.apk herunterladen und öffnen.
+            Beim ersten Mal fragt Android, ob Installationen aus dieser Quelle erlaubt sind.
+          files: TrefferVision.apk
+          make_latest: true

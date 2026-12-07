@@ -6,3 +6,8 @@ Schieß-Trainings-App für zwei Handys:
 - **Prüfbuch**: jeder Schuss mit Datum, Disziplin, Ringwert, Lage und Bildausschnitt; Statistik und Korrekturtipps.
 
 Öffnen über die GitHub-Pages-Adresse (https), damit die Kamera erlaubt ist.
+
+## Android-App (APK)
+
+Wird bei jeder Änderung automatisch gebaut. Neueste Version:
+https://github.com/SteveR1981/TrefferVision/releases/latest/download/TrefferVision.apk
