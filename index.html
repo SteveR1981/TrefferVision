@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zielerfassung</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: knapp und sachlich wie ein Schießstand-Protokoll.
+   IDEA: die Papierscheibe und das Schießbuch des Vereins.
+   PICTURE: die Scheibe selbst, mit roten Einschüssen, groß oben.
+   COLOUR and TYPE: Weiß/Schwarz der Ringscheibe, Treffer-Rot als einziger Akzent; Barlow Condensed wie Standschilder, Inter für Text.
+   LAYOUT: drei Ansichten (Scheibe, Visier, Prüfbuch) über eine Leiste, eine Spalte auf dem Handy. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--ink:light-dark(#111214,#eef0f2);--mut:light-dark(#5d636b,#9aa1aa);--line:light-dark(#dfe2e6,#2a2e33);--fld:light-dark(#f1f2f4,#191c20);--red:#e0262b;--ok:#1f7a4d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:28px}h2{font-size:26px}h3{font-size:20px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px max(4vw,12px);background:#111214;color:#fff}
+header h1{font-size:24px;margin-inline-end:auto}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;padding:10px 14px;border-radius:8px;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+nav a[aria-current=page]{background:var(--red)}
+.dot{width:10px;height:10px;border-radius:50%;background:#777;display:inline-block;margin-inline-end:6px}
+.dot.on{background:#3ddc84}
+main{max-width:1000px;margin:0 auto;padding:16px max(4vw,12px) 48px}
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--fld);color:var(--ink);padding:8px 14px}
+button,.btn{cursor:pointer;font-weight:600}
+button.pri,.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-within{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.btn input{display:none}
+.stage{position:relative;background:#000;border-radius:12px;overflow:hidden;margin:12px 0;touch-action:manipulation}
+.stage canvas,.stage video{display:block;width:100%;height:auto}
+.stage .ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hint{background:var(--fld);border-radius:10px;padding:10px 14px;margin:10px 0;color:var(--ink)}
+.hint b{color:var(--red)}
+.muted{color:var(--mut);font-size:14px}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0}
+.score div{background:var(--fld);border-radius:10px;padding:10px 12px}
+.score b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:32px;line-height:1.1}
+.score span{font-size:13px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:700px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.tgt{width:100%;max-width:460px;aspect-ratio:1;display:block;margin:0 auto}
+.vis{position:relative;background:#0b0c0e;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:70vh;margin:12px auto;width:100%}
+.vis video{width:100%;height:100%;object-fit:cover;display:block}
+.vis svg{position:absolute;inset:0;width:100%;height:100%}
+.vis .lbl{position:absolute;left:12px;right:12px;bottom:12px;color:#fff;background:rgba(0,0,0,.55);border-radius:10px;padding:10px 12px;font-size:14px}
+.last{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.last .big{font-size:clamp(56px,16vw,96px);color:var(--red)}
+.bars div{display:grid;grid-template-columns:2.5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:14px;margin:3px 0}
+.bars i{display:block;height:14px;background:var(--red);border-radius:3px}
+.ser{border-top:1px solid var(--line);padding:16px 0}
+.ser summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;min-height:44px}
+.ser summary::-webkit-details-marker{display:none}
+.ser summary h3{margin-inline-end:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td img{width:56px;height:56px;border-radius:6px;display:block;object-fit:cover}
+.scroll{overflow-x:auto}
+.empty{padding:32px 16px;text-align:center;color:var(--mut);background:var(--fld);border-radius:12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111214;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;z-index:9;max-width:92vw}
+.toast[hidden]{display:none}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.pulse{animation:p .6s ease-out}@keyframes p{from{transform:scale(1.4);opacity:.3}to{transform:none;opacity:1}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <h1>Zielerfassung</h1>
+  <nav>
+    <a href="#scheibe" data-v="scheibe">Scheibe</a>
+    <a href="#visier" data-v="visier">Visier</a>
+    <a href="#buch" data-v="buch">Prüfbuch</a>
+  </nav>
+  <span class="muted" style="color:#ccc"><span class="dot" id="conn"></span><span id="connTxt">offline</span></span>
+</header>
+
+<main>
+<div class="hint" id="camBanner" hidden></div>
+<div class="hint" id="pair" hidden>
+  <div class="row" id="pairHost"><span>Kopplungscode dieses Scheiben-Handys:</span><b class="big" id="pairCode" style="font-size:34px;color:var(--red);letter-spacing:.08em"></b><span class="muted">Diesen Code am Visier-Handy eingeben.</span></div>
+  <form class="row" id="pairJoin" hidden><label class="f">Code vom Scheiben-Handy<input id="pairIn" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="z. B. 4821" style="width:9em"></label><button class="pri" type="submit">Verbinden</button><span class="muted" id="pairState"></span></form>
+</div>
+<!-- ============ SCHEIBE (Handy B) ============ -->
+<section id="v-scheibe">
+  <h2>Scheiben-Handy</h2>
+  <p class="muted">Dieses Handy steht fest vor der Zielscheibe und erkennt jeden neuen Einschuss.</p>
+  <div class="row">
+    <label class="f">Disziplin
+      <select id="preset">
+        <optgroup label="Kurzwaffe">
+          <option value="lp10" data-d="155.5">Luftpistole 10 m</option>
+          <option value="sp25" data-d="500">Sportpistole 25 m Präzision</option>
+          <option value="kkp50" data-d="500">KK-Pistole 50 m</option>
+        </optgroup>
+        <optgroup label="Langwaffe">
+          <option value="lg10" data-d="45.5">Luftgewehr 10 m</option>
+          <option value="kk50" data-d="154.4">KK-Gewehr 50 m</option>
+          <option value="gk100" data-d="250">Großkaliber 100 m</option>
+        </optgroup>
+        <optgroup label="Weitere">
+          <option value="bo40" data-d="400">Bogen 18 m (40 cm)</option>
+          <option value="bo80" data-d="800">Bogen 30 m (80 cm)</option>
+          <option value="own" data-d="0">Eigene Scheibe</option>
+        </optgroup>
+      </select>
+    </label>
+    <label class="f" id="diamWrap" hidden>Ring 1 Durchmesser (mm)<input id="diam" type="number" min="10" step="0.5" value="155.5" inputmode="decimal"></label>
+    <label class="f">Erkennung
+      <select id="mode">
+        <option value="hole">Einschussloch (Bildvergleich)</option>
+        <option value="laser">Laserpunkt (Trockentraining)</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="hint" id="step">Schritt 1: Handy fest vor die <b>leere Scheibe</b> stellen und ein Referenzfoto machen.</div>
+  <div class="row">
+    <button class="pri" id="liveBtn">Live-Kamera starten</button>
+    <label class="btn" id="refBtn">Referenzfoto<input type="file" accept="image/*" capture="environment" id="refIn"></label>
+    <label class="btn pri" id="shotBtn" hidden>Foto nach Schuss<input type="file" accept="image/*" capture="environment" id="shotIn"></label>
+    <button id="calBtn" disabled>Scheibe neu einmessen</button>
+  </div>
+
+  <div class="stage" id="stage" hidden>
+    <video id="vid" playsinline muted hidden></video>
+    <canvas id="cv"></canvas>
+    <svg class="ov" id="ov"></svg>
+  </div>
+
+  <div class="row" id="shotTools" hidden>
+    <button id="fixBtn">Letzten Treffer per Tipp setzen</button>
+    <button id="addBtn">Treffer manuell hinzufügen</button>
+    <button id="delBtn">Letzten Treffer löschen</button>
+    <button id="newSer">Neue Serie</button>
+  </div>
+
+  <div class="score" id="serStats"></div>
+</section>
+
+<!-- ============ VISIER (Handy A) ============ -->
+<section id="v-visier" hidden>
+  <h2>Visier-Handy <span class="muted" id="visDisc" style="font-family:Inter;font-size:15px;font-weight:500"></span></h2>
+  <p class="muted">Dieses Handy sitzt auf dem Sportgerät. Es zeigt das Fadenkreuz und bekommt jeden Treffer live vom Scheiben-Handy.</p>
+  <div class="vis" id="vis">
+    <video id="vvid" playsinline muted hidden></video>
+    <svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g stroke="#ff3b3b" stroke-width="1.5" fill="none">
+        <line x1="0" y1="200" x2="125" y2="200"/><line x1="175" y1="200" x2="300" y2="200"/>
+        <line x1="150" y1="0" x2="150" y2="175"/><line x1="150" y1="225" x2="150" y2="400"/>
+        <circle cx="150" cy="200" r="25"/><circle cx="150" cy="200" r="2" fill="#ff3b3b"/>
+      </g>
+      <g id="visMarks"></g>
+    </svg>
+    <div class="lbl" id="visLbl">Kamera starten, um durch das Handy zu zielen.</div>
+  </div>
+  <div class="row"><button class="pri" id="vLive">Kamera starten</button><button id="vZero">Visier-Nullpunkt (Kreuz verschieben)</button></div>
+  <div class="grid2" style="margin-top:16px">
+    <div>
+      <div class="last"><div class="big" id="lastScore">–</div><div><h3 id="lastTxt">Noch kein Treffer</h3><p class="muted" id="lastDir"></p></div></div>
+      <div class="hint" id="advice">Nach drei Schüssen erscheint hier eine Korrektur-Empfehlung.</div>
+      <div class="score" id="visStats"></div>
+    </div>
+    <svg class="tgt" id="visTgt" viewBox="-110 -110 220 220"></svg>
+  </div>
+</section>
+
+<!-- ============ PRÜFBUCH ============ -->
+<section id="v-buch" hidden>
+  <div class="row"><h2 style="margin-inline-end:auto">Prüfbuch</h2><select id="flt" aria-label="Disziplin filtern"><option value="">Alle Disziplinen</option><option>Kurzwaffe</option><option>Langwaffe</option><option>Weitere</option></select><button id="csvBtn">Als Tabelle kopieren</button></div>
+  <p class="muted" id="storeTxt">Jeder Schuss wird mit Datum, Uhrzeit, Ringwert, Lage und Bildausschnitt gespeichert.</p>
+  <div class="score" id="allStats"></div>
+  <div id="serList"></div>
+</section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+/* ---------- kleine Helfer ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT;const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)};
+const fmtD=t=>new Date(t).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'});
+const fmtT=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const n1=v=>(Math.round(v*10)/10).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1});
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* ---------- Wertung ---------- */
+// x,y: Lage relativ zur Scheibenmitte, 1 = Rand Ring 1. y positiv = tief.
+function scoreOf(x,y){const d=Math.hypot(x,y);if(d>1)return{score:0,ring:0};const s=Math.min(10.9,Math.floor((11-d*10)*10+1e-9)/10);return{score:s,ring:Math.floor(s)}}
+function dirTxt(x,y,mm){const p=[];const ax=Math.abs(x)*mm,ay=Math.abs(y)*mm;
+  if(ax>=1)p.push(`${Math.round(ax)} mm ${x>0?'rechts':'links'}`);if(ay>=1)p.push(`${Math.round(ay)} mm ${y>0?'tief':'hoch'}`);
+  return p.length?p.join(', '):'mittig'}
+
+/* ---------- Bildverarbeitung (reine Funktionen) ---------- */
+const PW=480; // Arbeitsbreite
+function toGray(ctx,w,h){const d=ctx.getImageData(0,0,w,h).data,g=new Uint8ClampedArray(w*h);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return blur(g,w,h)}
+function blur(g,w,h){const o=new Uint8ClampedArray(g.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,c=0;for(let dy=-1;dy<=1;dy++){const yy=y+dy;if(yy<0||yy>=h)continue;for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx<0||xx>=w)continue;s+=g[yy*w+xx];c++}}o[y*w+x]=s/c}return o}
+// beste Verschiebung von b gegenüber a (Handy leicht bewegt)
+function bestShift(a,b,w,h,cal,R=6){const r=cal.r*1.15;let best=[0,0],bv=1e18;
+  const x0=Math.max(R,Math.floor(cal.cx-r)),x1=Math.min(w-R-1,Math.ceil(cal.cx+r)),y0=Math.max(R,Math.floor(cal.cy-r)),y1=Math.min(h-R-1,Math.ceil(cal.cy+r));
+  for(let dy=-R;dy<=R;dy+=2)for(let dx=-R;dx<=R;dx+=2){let s=0;for(let y=y0;y<=y1;y+=4)for(let x=x0;x<=x1;x+=4)s+=Math.abs(b[y*w+x]-a[(y+dy)*w+x+dx]);if(s<bv){bv=s;best=[dx,dy]}}
+  const [bx,by]=best;for(let dy=by-1;dy<=by+1;dy++)for(let dx=bx-1;dx<=bx+1;dx++){if(Math.abs(dx)>R||Math.abs(dy)>R)continue;let s=0;for(let y=y0;y<=y1;y+=4)for(let x=x0;x<=x1;x+=4)s+=Math.abs(b[y*w+x]-a[(y+dy)*w+x+dx]);if(s<bv){bv=s;best=[dx,dy]}}
+  return best}
+// neuer Einschuss = größte neue Fläche im Differenzbild innerhalb der Scheibe
+function detectHole(a,b,w,h,cal){
+  const [dx,dy]=bestShift(a,b,w,h,cal);const r=cal.r*1.12,r2=r*r;const diff=new Uint8Array(w*h);let sum=0,sq=0,cnt=0;
+  for(let y=0;y<h;y++){const yy=y+dy;if(yy<0||yy>=h)continue;for(let x=0;x<w;x++){const ddx=x-cal.cx,ddy=y-cal.cy;if(ddx*ddx+ddy*ddy>r2)continue;const xx=x+dx;if(xx<0||xx>=w)continue;const v=Math.abs(b[y*w+x]-a[yy*w+xx]);diff[y*w+x]=v;sum+=v;sq+=v*v;cnt++}}
+  if(!cnt)return{ok:false,why:'Scheibe nicht im Bild'};
+  const mean=sum/cnt,sd=Math.sqrt(Math.max(0,sq/cnt-mean*mean)),th=Math.max(28,mean+4*sd);
+  const seen=new Uint8Array(w*h),st=new Int32Array(w*h);let blobs=[],changed=0;
+  for(let i=0;i<diff.length;i++)if(diff[i]>=th)changed++;
+  for(let i=0;i<diff.length;i++){if(diff[i]<th||seen[i])continue;let sp=0,area=0,sx=0,sy=0,wsum=0;st[sp++]=i;seen[i]=1;
+    while(sp){const p=st[--sp],px=p%w,py=(p-px)/w,wt=diff[p];area++;sx+=px*wt;sy+=py*wt;wsum+=wt;
+      if(px>0){const q=p-1;if(!seen[q]&&diff[q]>=th){seen[q]=1;st[sp++]=q}}if(px<w-1){const q=p+1;if(!seen[q]&&diff[q]>=th){seen[q]=1;st[sp++]=q}}
+      if(py>0){const q=p-w;if(!seen[q]&&diff[q]>=th){seen[q]=1;st[sp++]=q}}if(py<h-1){const q=p+w;if(!seen[q]&&diff[q]>=th){seen[q]=1;st[sp++]=q}}}
+    blobs.push({area,x:sx/wsum,y:sy/wsum})}
+  const maxA=Math.PI*cal.r*cal.r*0.06;blobs=blobs.filter(b=>b.area>=3&&b.area<=maxA).sort((p,q)=>q.area-p.area);
+  if(!blobs.length)return{ok:false,why:'Kein neuer Einschuss gefunden',changed};
+  const bb=blobs[0];return{ok:true,px:bb.x,py:bb.y,x:(bb.x-cal.cx)/cal.r,y:(bb.y-cal.cy)/cal.r,area:bb.area,changed,frac:changed/cnt,blobs:blobs.length}}
+function detectLaser(ctx,w,h,cal){const d=ctx.getImageData(0,0,w,h).data;let best=-1,bi=-1;const r2=(cal.r*1.12)**2;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=x-cal.cx,dy=y-cal.cy;if(dx*dx+dy*dy>r2)continue;const j=(y*w+x)*4,R=d[j],G=d[j+1],B=d[j+2];const s=R-(G+B)/2+(R>230&&G>200&&B>200?60:0);if(R>170&&s>best){best=s;bi=y*w+x}}
+  if(best<70)return{ok:false,why:'Kein Laserpunkt sichtbar'};const px=bi%w,py=(bi-px)/w;return{ok:true,px,py,x:(px-cal.cx)/cal.r,y:(py-cal.cy)/cal.r}}
+
+/* ---------- Speicher: Prüfbuch (db, sonst lokal) ---------- */
+const docs=new Map();let db=null,uid=null,room=null,useLocal=true;
+function localSave(){const o={};for(const[k,v]of docs)o[k]=v;ls.set('zf-docs',o)}
+function loadLocal(){const o=ls.get('zf-docs',{});for(const k in o)docs.set(k,o[k])}
+async function put(id,obj){docs.set(id,obj);renderAll();if(useLocal){localSave();return}
+  try{await db.collection('data/users/'+uid).doc(id).set(obj)}catch(e){if(e&&e.code==='quota_exceeded')toast('Speicher voll – alte Serien im Prüfbuch löschen.');else toast('Konnte nicht speichern, wird lokal gehalten.');localSave()}}
+async function del(id){docs.delete(id);renderAll();if(useLocal){localSave();return}try{await db.collection('data/users/'+uid).doc(id).delete()}catch{}}
+const shots=()=>[...docs.entries()].filter(([,v])=>v.kind==='shot').map(([id,v])=>({id,...v})).sort((a,b)=>a.t-b.t);
+const series=()=>[...docs.entries()].filter(([,v])=>v.kind==='ser').map(([id,v])=>({id,...v})).sort((a,b)=>b.t-a.t);
+
+/* ---------- Zustand Scheibe ---------- */
+const cv=$('#cv'),cx=cv.getContext('2d',{willReadFrequently:true}),ov=$('#ov'),vid=$('#vid');
+let cfg=ls.get('zf-cfg',{diam:155.5,preset:'lp10',mode:'hole',cal:null});if(!document.querySelector(`#preset option[value="${cfg.preset}"]`))cfg.preset='lp10';
+let ref=null,W=0,H=0,cal=cfg.cal,calStep=0,tapMode=null,curSer=ls.get('zf-ser',null),live=false,stream=null;
+$('#preset').value=cfg.preset;$('#diam').value=cfg.diam;$('#mode').value=cfg.mode;$('#diamWrap').hidden=cfg.preset!=='own';
+const discName=()=>{const o=$('#preset').selectedOptions[0];return o?o.textContent.trim():'Eigene'};const discGroup=()=>{const o=$('#preset').selectedOptions[0];return o&&o.parentNode.label||''};
+const mmR=()=>cfg.diam/2;
+const saveCfg=()=>ls.set('zf-cfg',cfg);
+$('#preset').onchange=e=>{cfg.preset=e.target.value;const d=+e.target.selectedOptions[0].dataset.d;if(d){cfg.diam=d;$('#diam').value=d}$('#diamWrap').hidden=cfg.preset!=='own';saveCfg();if(curSer&&shots().some(x=>x.ser===curSer)){curSer=null;ensureSer();toast('Neue Serie für '+discName()+' gestartet.')}else if(curSer&&docs.has(curSer)){put(curSer,{...docs.get(curSer),disc:discName(),group:discGroup(),diam:cfg.diam})}renderAll()};
+$('#diam').onchange=e=>{cfg.diam=Math.max(10,+e.target.value||155.5);saveCfg();renderAll()};
+$('#mode').onchange=e=>{cfg.mode=e.target.value;saveCfg();setStep()};
+
+function setStep(){const s=$('#step');
+  if(!ref&&!live){s.innerHTML='Schritt 1: Handy fest vor die <b>leere Scheibe</b> stellen. '+(camLocked?'Dann <b>„Referenzfoto“</b> drücken.':'Live-Kamera starten oder ein Referenzfoto machen.');return}
+  if(calStep===1){s.innerHTML='Schritt 2: Tippe auf die <b>Mitte</b> der Scheibe.';return}
+  if(calStep===2){s.innerHTML='Schritt 3: Tippe auf den <b>äußeren Rand von Ring 1</b>.';return}
+  if(tapMode==='fix'){s.innerHTML='Tippe auf die <b>richtige Stelle</b> des letzten Einschusses.';return}
+  if(tapMode==='add'){s.innerHTML='Tippe auf die Stelle des <b>neuen Einschusses</b>.';return}
+  s.innerHTML=live?(cfg.mode==='laser'?'Bereit. Jeder Laserpunkt auf der Scheibe wird als Schuss gezählt.':'Bereit. Schieß – neue Einschüsse werden automatisch erkannt. Handy nicht bewegen.')
+    :'Bereit. Nach jedem Schuss <b>„Foto nach Schuss“</b> drücken. Handy dabei nicht bewegen.'}
+
+function frameTo(src,sw,sh){W=PW;H=Math.round(PW*sh/sw);if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}cx.drawImage(src,0,0,W,H)}
+function drawOv(){ov.setAttribute('viewBox',`0 0 ${W} ${H}`);let s='';
+  if(cal){for(let i=1;i<=10;i++)s+=`<circle cx="${cal.cx}" cy="${cal.cy}" r="${cal.r*i/10}" fill="none" stroke="#36c5ff" stroke-opacity="${i===10?.9:.35}" stroke-width="${i===10?1.5:.8}"/>`;
+    s+=`<circle cx="${cal.cx}" cy="${cal.cy}" r="2.5" fill="#36c5ff"/>`;
+    const ss=shots().filter(x=>x.ser===curSer);ss.forEach((p,i)=>{const X=cal.cx+p.x*cal.r,Y=cal.cy+p.y*cal.r,last=i===ss.length-1;
+      s+=`<circle cx="${X}" cy="${Y}" r="${last?9:6}" fill="none" stroke="${last?'#e0262b':'#ffb02e'}" stroke-width="2.5"/><text x="${X+10}" y="${Y-8}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke" font-size="13" font-weight="700">${i+1}</text>`})}
+  else if(calStep===2&&tmpC)s+=`<circle cx="${tmpC.x}" cy="${tmpC.y}" r="4" fill="#36c5ff"/>`;
+  ov.innerHTML=s}
+
+let tmpC=null;
+function canvasPt(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+cv.addEventListener('click',e=>{const p=canvasPt(e);
+  if(calStep===1){tmpC=p;calStep=2;cal=null;drawOv();setStep();return}
+  if(calStep===2){const r=Math.hypot(p.x-tmpC.x,p.y-tmpC.y);if(r<10){toast('Zu nah an der Mitte – bitte auf den Außenrand tippen.');return}
+    cal={cx:tmpC.x,cy:tmpC.y,r};cfg.cal=cal;saveCfg();calStep=0;ensureSer();drawOv();setStep();$('#shotTools').hidden=false;toast('Scheibe eingemessen.');return}
+  if(!cal)return;
+  const x=(p.x-cal.cx)/cal.r,y=(p.y-cal.cy)/cal.r;
+  if(tapMode==='fix'){const l=shots().filter(s=>s.ser===curSer).pop();if(l){Object.assign(l,{x,y,...scoreOf(x,y),manual:true});const{id,...o}=l;put(id,o);emitHit(l)}tapMode=null;setStep();drawOv();return}
+  if(tapMode==='add'){registerHit({ok:true,px:p.x,py:p.y,x,y},true);tapMode=null;setStep();return}});
+
+function ensureSer(){if(curSer&&docs.has(curSer))return;curSer='ser-'+Date.now();ls.set('zf-ser',curSer);
+  put(curSer,{kind:'ser',t:Date.now(),mode:cfg.mode,diam:cfg.diam,disc:discName(),group:discGroup(),name:discName()+' · '+fmtD(Date.now())+' '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})})}
+$('#newSer').onclick=()=>{curSer=null;ensureSer();drawOv();renderAll();toast('Neue Serie gestartet.')};
+
+function thumb(px,py){const s=60,c=document.createElement('canvas');c.width=c.height=80;const g=c.getContext('2d');g.drawImage(cv,px-s/2,py-s/2,s,s,0,0,80,80);
+  g.strokeStyle='#e0262b';g.lineWidth=2;g.beginPath();g.arc(40,40,9,0,7);g.stroke();return c.toDataURL('image/jpeg',.6)}
+function snapshot(){const c=document.createElement('canvas');const sc=320/W;c.width=320;c.height=Math.round(H*sc);c.getContext('2d').drawImage(cv,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.55)}
+
+function registerHit(r,manual=false){ensureSer();const sc=scoreOf(r.x,r.y);const t=Date.now();const id='sh-'+t;
+  const o={kind:'shot',ser:curSer,disc:discName(),t,x:+r.x.toFixed(4),y:+r.y.toFixed(4),score:sc.score,ring:sc.ring,manual:!!manual,mode:cfg.mode,diam:cfg.diam,thumb:thumb(r.px,r.py)};
+  put(id,o);const s=docs.get(curSer);if(s)put(curSer,{...s,img:snapshot(),n:shots().filter(x=>x.ser===curSer).length});
+  emitHit({id,...o});drawOv();toast(`Treffer: ${n1(sc.score)} – ${dirTxt(r.x,r.y,mmR())}`);try{navigator.vibrate&&navigator.vibrate(80)}catch{}}
+$('#fixBtn').onclick=()=>{tapMode='fix';setStep()};
+$('#addBtn').onclick=()=>{if(!cal)return;tapMode='add';setStep()};
+$('#delBtn').onclick=()=>{const l=shots().filter(s=>s.ser===curSer).pop();if(!l)return;del(l.id);drawOv();room&&room.emit('del',{id:l.id}).catch(()=>{});peerSend({t:'del',id:l.id});toast('Letzter Treffer gelöscht.')};
+$('#calBtn').onclick=()=>{calStep=1;cal=null;tmpC=null;drawOv();setStep()};
+
+/* Fotomodus */
+function loadFile(f){return new Promise((res,rej)=>{const u=URL.createObjectURL(f),im=new Image();im.onload=()=>{res(im)};im.onerror=rej;im.src=u})}
+$('#refIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;stopLive();const im=await loadFile(f);
+  $('#stage').hidden=false;frameTo(im,im.naturalWidth,im.naturalHeight);ref=toGray(cx,W,H);$('#shotBtn').hidden=false;$('#calBtn').disabled=false;
+  if(!cal||cal.cx>W||cal.cy>H){calStep=1}else{$('#shotTools').hidden=false;ensureSer()}drawOv();setStep()};
+$('#shotIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!cal)return;const im=await loadFile(f);frameTo(im,im.naturalWidth,im.naturalHeight);
+  let r;if(cfg.mode==='laser')r=detectLaser(cx,W,H,cal);else{const g=toGray(cx,W,H);r=detectHole(ref,g,W,H,cal);ref=g}
+  if(r.ok)registerHit(r);else{toast(r.why+' – tippe auf die Einschussstelle.');tapMode='add';setStep()}drawOv()};
+
+/* Live-Modus (wo die Kamera erlaubt ist) */
+async function getCam(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('none');
+  return navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false})}
+function stopLive(){live=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vid.hidden=true;cv.hidden=false;$('#liveBtn').textContent='Live-Kamera starten'}
+let cand=null,lastLaser=0,laserOn=false,quiet=0;
+$('#liveBtn').onclick=async()=>{if(camLocked){$('#step').innerHTML=$('#camBanner').innerHTML;toast('Live-Kamera ist in Claude gesperrt – Fotomodus nutzen.');return}if(live){stopLive();setStep();return}
+  try{stream=await getCam()}catch{toast('Live-Kamera ist hier gesperrt – bitte den Fotomodus nutzen.');$('#step').innerHTML='Live-Kamera ist in dieser Ansicht nicht erlaubt. Nutze <b>„Referenzfoto“</b> und danach <b>„Foto nach Schuss“</b>.';return}
+  vid.srcObject=stream;await vid.play().catch(()=>{});live=true;$('#liveBtn').textContent='Live stoppen';$('#stage').hidden=false;$('#calBtn').disabled=false;
+  await new Promise(r=>setTimeout(r,600));frameTo(vid,vid.videoWidth||640,vid.videoHeight||480);ref=toGray(cx,W,H);
+  if(!cal||cal.cx>W||cal.cy>H)calStep=1;else{$('#shotTools').hidden=false;ensureSer()}drawOv();setStep();tick()};
+function tick(){if(!live)return;
+  if(calStep===0&&!tapMode&&cal){frameTo(vid,vid.videoWidth,vid.videoHeight);
+    if(cfg.mode==='laser'){const r=detectLaser(cx,W,H,cal);const now=Date.now();if(r.ok&&!laserOn&&now-lastLaser>700){laserOn=true;lastLaser=now;registerHit(r)}else if(!r.ok)laserOn=false}
+    else{const g=toGray(cx,W,H),r=detectHole(ref,g,W,H,cal);
+      if(r.ok&&r.frac<0.02&&r.blobs<=3){if(cand&&Math.hypot(cand.px-r.px,cand.py-r.py)<4){registerHit(r);ref=g;cand=null}else cand=r}
+      else{cand=null;if(!r.ok&&(r.changed||0)<20&&++quiet>12){ref=g;quiet=0}}}}
+  else if(calStep||tapMode)frameTo(vid,vid.videoWidth,vid.videoHeight);
+  setTimeout(tick,cfg.mode==='laser'?120:450)}
+
+/* ---------- Live-Verbindung zwischen den Handys ---------- */
+function emitHit(s){peerSend({t:'hit',o:{...s,disc:(docs.get(s.ser)||{}).disc||s.disc,group:(docs.get(s.ser)||{}).group||''}});if(!room)return;const{thumb,...o}=s;const ser=docs.get(o.ser)||{};o.disc=ser.disc||o.disc;o.group=ser.group||'';room.emit('hit',o).catch(()=>{});room.presence({role:'scheibe',last:o}).catch(()=>{})}
+/* Bildschirm wach halten, damit die Verbindung nicht schläft */
+let wl=null,wlNo=false;async function keepAwake(){if(wlNo)return;try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch{wlNo=true}}
+document.addEventListener('click',keepAwake,{once:false,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){keepAwake();renderAll()}});
+function setConn(on,txt){$('#conn').classList.toggle('on',on);$('#connTxt').textContent=txt}
+
+/* ---------- Visier ---------- */
+const vvid=$('#vvid');let vStream=null,zero=ls.get('zf-zero',{x:0,y:0}),zeroMode=false;
+$('#vLive').onclick=async()=>{if(camLocked){toast('Live-Kamera ist in Claude gesperrt.');return}if(vStream){vStream.getTracks().forEach(t=>t.stop());vStream=null;vvid.hidden=true;$('#vLive').textContent='Kamera starten';return}
+  try{vStream=await getCam();vvid.srcObject=vStream;vvid.hidden=false;await vvid.play().catch(()=>{});$('#vLive').textContent='Kamera stoppen';$('#visLbl').textContent='Ziel ins Kreuz nehmen. Treffer erscheinen unten live.'}
+  catch{$('#visLbl').textContent='Kamera ist in dieser Ansicht gesperrt. Das Fadenkreuz dient dann als Haltepunkt, die Treffer kommen trotzdem live.'}};
+$('#vZero').onclick=()=>{zeroMode=!zeroMode;$('#vZero').textContent=zeroMode?'Fertig':'Visier-Nullpunkt (Kreuz verschieben)';$('#visLbl').textContent=zeroMode?'Tippe auf die Stelle im Bild, an der das Sportgerät wirklich trifft.':'Nullpunkt gespeichert.'};
+$('#vis').addEventListener('click',e=>{if(!zeroMode)return;const r=$('#vis').getBoundingClientRect();zero={x:(e.clientX-r.left)/r.width-.5,y:(e.clientY-r.top)/r.height-.5};ls.set('zf-zero',zero);applyZero()});
+function applyZero(){$('#vis svg g').setAttribute('transform',`translate(${zero.x*300} ${zero.y*400})`)}applyZero();
+
+function targetSvg(list,lastId){let s='';const fill=i=>i<=3?'#111214':'#fff',st=i=>i<=3?'#fff':'#111214';
+  s=`<circle r="100" fill="#fff" stroke="#111214" stroke-width=".8"/>`;for(let i=2;i<=10;i++){const r=100-(i-1)*10;s+=`<circle r="${r}" fill="${i>=4?'#111214':'none'}" stroke="${i>=4?'#eee':'#111214'}" stroke-width=".6"/>`}
+  for(let i=1;i<=8;i++){const r=100-(i-1)*10-5;s+=`<text x="${r}" y="2.5" font-size="6" text-anchor="middle" fill="${i>=4?'#ddd':'#111214'}">${i}</text>`}
+  list.forEach(p=>{const last=p.id===lastId;s+=`<circle cx="${p.x*100}" cy="${p.y*100}" r="${last?4.5:3.2}" fill="${last?'#e0262b':'#ffb02e'}" stroke="#fff" stroke-width="1" ${last?'class="pulse"':''}/>`});
+  if(list.length>=2){const m=mpi(list);s+=`<g stroke="#36c5ff" stroke-width="1.2"><line x1="${m.x*100-6}" y1="${m.y*100}" x2="${m.x*100+6}" y2="${m.y*100}"/><line x1="${m.x*100}" y1="${m.y*100-6}" x2="${m.x*100}" y2="${m.y*100+6}"/></g>`}
+  return s}
+const mpi=l=>({x:l.reduce((a,p)=>a+p.x,0)/l.length,y:l.reduce((a,p)=>a+p.y,0)/l.length});
+const spread=l=>{let m=0;for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++)m=Math.max(m,Math.hypot(l[i].x-l[j].x,l[i].y-l[j].y));return m};
+function statsHtml(l,mm){if(!l.length)return'';const tot=l.reduce((a,p)=>a+p.ring,0),dec=l.reduce((a,p)=>a+p.score,0),m=mpi(l);
+  return [['Schüsse',l.length],['Ringe gesamt',tot],['Schnitt',n1(dec/l.length)],['Bester',n1(Math.max(...l.map(p=>p.score)))],['Streukreis',l.length>1?Math.round(spread(l)*mm)+' mm':'–'],['Treffpunktlage',dirTxt(m.x,m.y,mm)]]
+    .map(([k,v])=>`<div><b>${esc(v)}</b><span>${k}</span></div>`).join('')}
+function adviceTxt(l,mm){if(l.length<3)return'Nach drei Schüssen erscheint hier eine Korrektur-Empfehlung.';const m=mpi(l),sp=spread(l);const off=Math.hypot(m.x,m.y);
+  if(off<Math.max(0.08,sp*0.25))return`Gruppe sitzt mittig. Arbeite an der Streuung (${Math.round(sp*mm)} mm): gleichmäßiger Abzug, ruhige Atmung.`;
+  const h=Math.abs(m.x)*mm>=1?`${m.x>0?'nach links':'nach rechts'} (${Math.round(Math.abs(m.x)*mm)} mm)`:'',v=Math.abs(m.y)*mm>=1?`${m.y>0?'nach oben':'nach unten'} (${Math.round(Math.abs(m.y)*mm)} mm)`:'';
+  return`Treffpunktlage ${dirTxt(m.x,m.y,mm)}. Visier bzw. Haltepunkt ${[h,v].filter(Boolean).join(' und ')} korrigieren.`}
+
+function renderVisier(){const ser=curSer||(series()[0]||{}).id;const l=shots().filter(s=>s.ser===ser);const s=docs.get(ser);const mm=(s&&s.diam||cfg.diam)/2;const last=l[l.length-1];
+  $('#visTgt').innerHTML=targetSvg(l,last&&last.id);$('#visDisc').textContent=s?`· ${s.group?s.group+' – ':''}${s.disc||s.name||''}`:'';$('#visStats').innerHTML=statsHtml(l,mm);$('#advice').textContent=adviceTxt(l,mm);
+  if(last){const ls_=$('#lastScore');ls_.textContent=n1(last.score);ls_.classList.remove('pulse');void ls_.offsetWidth;ls_.classList.add('pulse');
+    $('#lastTxt').textContent=`Schuss ${l.length}: Ring ${last.ring}`;$('#lastDir').textContent=`${dirTxt(last.x,last.y,mm)} · ${fmtT(last.t)}`;
+    $('#visMarks').innerHTML='';}else{$('#lastScore').textContent='–';$('#lastTxt').textContent='Noch kein Treffer';$('#lastDir').textContent=''}}
+
+/* ---------- Prüfbuch ---------- */
+$('#flt').onchange=()=>renderBuch();
+function renderBuch(){const f=$('#flt').value;const sers=series().filter(x=>!f||x.group===f),keep=new Set(sers.map(x=>x.id)),all=shots().filter(p=>keep.has(p.ser));
+  $('#allStats').innerHTML=all.length?statsHtml(all.map(p=>({...p})),cfg.diam/2).replace(/Streukreis|Treffpunktlage/g,m=>m+' (alle)'):'';
+  if(!sers.length){$('#serList').innerHTML='<div class="empty"><h3>Noch keine Einträge</h3><p>Starte auf dem Scheiben-Handy eine Serie. Jeder erkannte Schuss landet automatisch hier.</p></div>';return}
+  $('#serList').innerHTML=sers.map((s,i)=>{const l=all.filter(p=>p.ser===s.id),mm=(s.diam||cfg.diam)/2,rc=Array(11).fill(0);l.forEach(p=>rc[p.ring]++);const mx=Math.max(1,...rc);
+    const tot=l.reduce((a,p)=>a+p.ring,0);
+    return`<details class="ser" ${i===0?'open':''}><summary><h3>${esc(s.name)}</h3><span class="muted">${l.length} Schuss · ${tot} Ringe${l.length?' · Schnitt '+n1(l.reduce((a,p)=>a+p.score,0)/l.length):''} · ${esc(s.group||'')} · ${s.mode==='laser'?'Laser':'Einschuss'}</span></summary>
+    <div class="grid2"><div><svg class="tgt" viewBox="-110 -110 220 220">${targetSvg(l,null)}</svg>${s.img&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.img)?`<p class="muted">Letztes Scheibenfoto</p><img src="${s.img}" alt="Scheibenfoto der Serie" style="width:100%;border-radius:10px">`:''}</div>
+    <div><div class="score">${statsHtml(l,mm)}</div><div class="hint">${esc(adviceTxt(l,mm))}</div>
+    <h3 style="margin:12px 0 6px">Ringverteilung</h3><div class="bars">${[10,9,8,7,6,5,4,3,2,1,0].map(r=>`<div><span>${r||'0'}</span><i style="width:${rc[r]/mx*100}%"></i><span>${rc[r]}</span></div>`).join('')}</div>
+    <button data-del="${esc(s.id)}" style="margin-top:12px">Serie löschen</button></div></div>
+    ${l.length?`<div class="scroll" style="margin-top:12px"><table class="stack"><thead><tr><th>Nr.</th><th>Bild</th><th>Zeit</th><th>Wert</th><th>Ring</th><th>Lage</th><th>Erfasst</th></tr></thead><tbody>${l.map((p,j)=>`<tr><td class="n">${j+1}</td><td>${p.thumb&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.thumb)?`<img src="${p.thumb}" alt="Einschuss ${j+1}">`:''}</td><td>${esc(fmtT(p.t))}</td><td class="n">${esc(n1(p.score))}</td><td class="n">${esc(p.ring)}</td><td>${esc(dirTxt(p.x,p.y,mm))}</td><td>${p.manual?'per Hand':'automatisch'}</td></tr>`).join('')}</tbody></table></div>`:''}
+    </details>`}).join('')}
+$('#serList').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Wirklich löschen?';setTimeout(()=>{b.dataset.armed='';b.textContent='Serie löschen'},3000);return}
+  const id=b.dataset.del;shots().filter(p=>p.ser===id).forEach(p=>del(p.id));del(id);if(curSer===id){curSer=null;ls.set('zf-ser',null)}});
+$('#csvBtn').onclick=async()=>{const sers=new Map(series().map(s=>[s.id,s]));const rows=[['Serie','Disziplin','Datum','Uhrzeit','Wert','Ring','X (mm)','Y (mm)','Erfasst']];
+  shots().forEach(p=>{const s=sers.get(p.ser)||{},mm=(s.diam||cfg.diam)/2;rows.push([s.name||'',(s.group?s.group+' – ':'')+(s.disc||''),fmtD(p.t),fmtT(p.t),n1(p.score),p.ring,(p.x*mm).toFixed(1).replace('.',','),(p.y*mm).toFixed(1).replace('.',','),p.manual?'Hand':'auto'])});
+  const txt=rows.map(r=>r.join('\t')).join('\n');try{await navigator.clipboard.writeText(txt);toast('Prüfbuch kopiert – in Excel oder Sheets einfügen.')}catch{toast('Kopieren wurde vom Browser abgelehnt.')}};
+
+function renderAll(){if(!$('#v-visier').hidden)renderVisier();if(!$('#v-buch').hidden)renderBuch();
+  const l=shots().filter(s=>s.ser===curSer);$('#serStats').innerHTML=statsHtml(l,mmR());if(!$('#stage').hidden)drawOv()}
+
+/* ---------- Ansichten ---------- */
+function route(){const v=['scheibe','visier','buch'].includes(location.hash.slice(1))?location.hash.slice(1):'scheibe';
+  for(const k of['scheibe','visier','buch'])$('#v-'+k).hidden=k!==v;document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));
+  if(a=document.querySelector('nav a[aria-current]'))a.setAttribute('aria-current','page');renderAll()}
+var a;window.addEventListener('hashchange',route);
+
+
+/* ---------- Treffer von anderem Gerät übernehmen ---------- */
+function takeHit(o){if(!o||typeof o!=='object')return;if(typeof o.id!=='string'||!/^sh-\d+$/.test(o.id))return;
+      const x=+o.x,y=+o.y;if(!isFinite(x)||!isFinite(y))return;const sc=scoreOf(x,y);const prev=docs.get(o.id);const fresh=!prev||prev.x!==x||prev.y!==y;
+      docs.set(o.id,{...(prev||{}),kind:'shot',ser:String(o.ser),t:+o.t||Date.now(),x,y,score:sc.score,ring:sc.ring,manual:!!o.manual,mode:o.mode==='laser'?'laser':'hole',diam:+o.diam||cfg.diam});
+      if(typeof o.ser==='string'&&/^ser-\d+$/.test(o.ser)){const ds=typeof o.disc==='string'?o.disc.slice(0,60):'';const gr=['Kurzwaffe','Langwaffe','Weitere'].includes(o.group)?o.group:'';
+        if(!docs.has(o.ser))docs.set(o.ser,{kind:'ser',t:+o.ser.slice(4),name:ds||'Serie',disc:ds,group:gr,diam:+o.diam||cfg.diam,mode:o.mode});if($('#v-scheibe').hidden)curSer=o.ser}
+      const okImg=v=>typeof v==='string'&&v.length<400000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v);if(okImg(o.thumb))docs.get(o.id).thumb=o.thumb;return fresh}
+
+/* ---------- Kamera-Freigabe gleich beim Start klären ---------- */
+const pol=document.permissionsPolicy||document.featurePolicy;
+const inClaude=!!(window.claude&&window.claude.use);
+const insecure=!inClaude&&(!window.isSecureContext||!/^https?:$/.test(location.protocol));
+const camLocked=inClaude||insecure||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||(pol&&pol.allowsFeature&&pol.allowsFeature('camera')===false);
+const lockMsg='Live-Kamera ist in Claude gesperrt (keine Freigabe möglich). Nutze <b>„Referenzfoto“</b> und <b>„Foto nach Schuss“</b> – dabei öffnet sich die normale Kamera-App. Für die Live-Kamera die Netlify-Adresse in Chrome öffnen.';
+if(camLocked){
+  $('#liveBtn').textContent='Live-Kamera (hier gesperrt)';$('#liveBtn').classList.remove('pri');$('#refBtn').classList.add('pri');
+  $('#vLive').textContent='Kamera (hier gesperrt)';$('#vLive').classList.remove('pri');
+  $('#visLbl').textContent='Live-Kamera ist in Claude gesperrt. Das Fadenkreuz dient als Haltepunkt, Treffer kommen trotzdem live.';
+  const b=$('#camBanner');b.innerHTML=insecure?'<b>Datei bitte nicht direkt öffnen.</b> Direkt geöffnet (Adresse beginnt mit „content://“ oder „file://“) sperrt das Handy die Kamera immer, egal welche Freigabe. Lade die Datei auf <b>app.netlify.com/drop</b> hoch und öffne die <b>https://…netlify.app</b>-Adresse in Chrome. Dann fragt das Handy einmal nach der Kamera und sie startet sofort.':lockMsg;b.hidden=false;
+  if(insecure){$('#liveBtn').textContent='Live-Kamera (nur über https)';$('#vLive').textContent='Kamera (nur über https)';$('#visLbl').textContent='Kamera geht nur, wenn die App über ihre https-Adresse geöffnet wird.'}
+}else{
+  const b=$('#camBanner');
+  // Freigabe da -> Kamera der aktuellen Ansicht sofort starten, ohne weitere Hinweise
+  const startHere=()=>{b.hidden=true;if(location.hash==='#visier'){if(!vStream)$('#vLive').click()}else if(location.hash!=='#buch'&&!live)$('#liveBtn').click()};
+  const offerTap=()=>{b.innerHTML='Einmal tippen, dann fragt das Handy nach der Kamera: <button class="pri" id="camAsk" style="margin-inline-start:8px">Kamera starten</button>';b.hidden=false;
+    $('#camAsk').onclick=()=>{b.hidden=true;getCam().then(st=>{st.getTracks().forEach(t=>t.stop());startHere()}).catch(e=>checkDenied(e))}};
+  const checkDenied=e=>{const q=navigator.permissions&&navigator.permissions.query?navigator.permissions.query({name:'camera'}):Promise.reject();
+    q.then(r=>{if(r.state==='denied'){b.innerHTML='Die Kamera wurde für diese Seite einmal abgelehnt und ist jetzt gesperrt. Das kann nur der Browser selbst wieder freigeben: auf das Symbol links neben der Adresse tippen → Berechtigungen → Kamera → Zulassen. Danach startet die Kamera automatisch.';b.hidden=false;r.onchange=()=>{if(r.state==='granted')startHere()}}else offerTap()}).catch(offerTap)};
+  const autoAsk=()=>getCam().then(st=>{st.getTracks().forEach(t=>t.stop());startHere()}).catch(checkDenied);
+  if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'camera'}).then(r=>{r.state==='granted'?startHere():autoAsk()}).catch(autoAsk);else autoAsk();
+  window.addEventListener('hashchange',()=>{if(location.hash==='#visier'&&!vStream&&navigator.permissions)navigator.permissions.query({name:'camera'}).then(r=>{if(r.state==='granted'){if(live)stopLive();$('#vLive').click()}}).catch(()=>{});
+    if((location.hash==='#scheibe'||!location.hash)&&!live&&navigator.permissions)navigator.permissions.query({name:'camera'}).then(r=>{if(r.state==='granted'){if(vStream)$('#vLive').click();$('#liveBtn').click()}}).catch(()=>{})});
+}
+
+
+/* ---------- Direkte Verbindung der Handys (außerhalb von Claude) ---------- */
+let pconns=new Set(),peer=null,peerRole=null;
+function peerSend(m){for(const c of pconns){try{if(c.open)c.send(m)}catch{}}}
+function peerStatus(){const n=[...pconns].filter(c=>c.open).length;setConn(n>0,n>0?(peerRole==='host'?`verbunden (${n+1} Geräte)`:'verbunden mit Scheibe'):(peerRole==='host'?'wartet auf Visier-Handy':'verbindet neu …'));const ps=$('#pairState');if(ps)ps.textContent=n>0?'Verbunden ✓':''}
+function allDocs(){const o={};for(const[k,v]of docs)o[k]=v;return o}
+function onMsg(c,m){if(!m||typeof m!=='object')return;c.last=Date.now();
+  if(m.t==='ping'){try{c.send({t:'pong'})}catch{}return}
+  if(m.t==='hit'){if(takeHit(m.o)){try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch{}}localSave();renderAll();return}
+  if(m.t==='del'&&typeof m.id==='string'){docs.delete(m.id);localSave();renderAll();return}
+  if(m.t==='sync'&&m.docs&&typeof m.docs==='object'){let n=0;for(const k of Object.keys(m.docs).sort().slice(0,5000)){const v=m.docs[k];if(!/^(sh|ser)-\d+$/.test(k)||!v||typeof v!=='object')continue;
+      if(v.kind==='shot'){if(takeHit({...v,id:k}))n++}else if(v.kind==='ser'&&!docs.has(k)){const img=typeof v.img==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img)?v.img:undefined;
+        docs.set(k,{kind:'ser',t:+v.t||+k.slice(4),name:String(v.name||'Serie').slice(0,80),disc:String(v.disc||'').slice(0,60),group:['Kurzwaffe','Langwaffe','Weitere'].includes(v.group)?v.group:'',diam:+v.diam||cfg.diam,mode:v.mode==='laser'?'laser':'hole',img,n:+v.n||0});n++}
+      else if(v.kind==='ser'&&docs.has(k)&&v.img&&!docs.get(k).img&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.img))docs.get(k).img=v.img}
+    if(n){localSave();renderAll()}}}
+function wire(c){c.last=Date.now();c.on('open',()=>{pconns.add(c);peerStatus();try{c.send({t:'sync',docs:allDocs()})}catch{}});
+  c.on('data',m=>onMsg(c,m));const gone=()=>{pconns.delete(c);peerStatus()};c.on('close',gone);c.on('error',gone)}
+function loadPeerLib(){return new Promise((res,rej)=>{if(window.Peer)return res();const sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+async function startPeer(){
+  try{await loadPeerLib()}catch{setConn(false,'keine Internetverbindung');setTimeout(startPeer,5000);return}
+  $('#pair').hidden=false;
+  let code=ls.get('zf-code',null);if(!code){code=String(1000+Math.floor(Math.random()*9000));ls.set('zf-code',code)}
+  $('#pairCode').textContent=code;$('#pairIn').value=ls.get('zf-join','');
+  const isVisier=()=>location.hash==='#visier';
+  const showPair=()=>{$('#pairHost').hidden=isVisier();$('#pairJoin').hidden=!isVisier()};showPair();window.addEventListener('hashchange',showPair);
+  // Scheiben-Handy ist Gastgeber unter festem Namen, Visier verbindet sich dorthin
+  const host=()=>{peerRole='host';peer=new Peer('zielerfassung-'+code);
+    peer.on('connection',wire);
+    peer.on('disconnected',()=>{setTimeout(()=>{try{peer.reconnect()}catch{}},1500)});
+    peer.on('error',e=>{if(e&&e.type==='unavailable-id'){setConn(false,'Code belegt – neuer Code');ls.set('zf-code',null);try{peer.destroy()}catch{};setTimeout(()=>location.reload(),1500)}});
+    peerStatus()};
+  let joinPeer=null;
+  const join=c=>{peerRole='visier';ls.set('zf-join',c);
+    if(!joinPeer||joinPeer.destroyed){joinPeer=new Peer();joinPeer.on('disconnected',()=>{setTimeout(()=>{try{joinPeer.reconnect()}catch{}},1500)});joinPeer.on('error',()=>{})}
+    const go=()=>{if([...pconns].some(x=>x.open))return;const cn=joinPeer.connect('zielerfassung-'+c,{reliable:true});wire(cn)};
+    if(joinPeer.open)go();else joinPeer.once('open',go);peerStatus()};
+  $('#pairJoin').addEventListener('submit',e=>{e.preventDefault();const c=$('#pairIn').value.trim();if(!/^\d{4}$/.test(c)){toast('Bitte den 4-stelligen Code eingeben.');return}for(const x of pconns)try{x.close()}catch{};pconns.clear();join(c)});
+  if(isVisier()&&ls.get('zf-join',''))join(ls.get('zf-join',''));else if(!isVisier())host();
+  window.addEventListener('hashchange',()=>{if(location.hash==='#visier'&&peerRole!=='visier'&&ls.get('zf-join',''))join(ls.get('zf-join',''));if(location.hash==='#scheibe'&&peerRole!=='host'&&!peer)host()});
+  // Herzschlag: hält die Verbindung wach und baut sie neu auf, wenn sie abreißt (z. B. Kamera aus, Bildschirm kurz aus)
+  setInterval(()=>{peerSend({t:'ping'});for(const c of pconns)if(Date.now()-c.last>15000){try{c.close()}catch{};pconns.delete(c)}
+    if(peerRole==='visier'&&![...pconns].some(x=>x.open)&&ls.get('zf-join',''))join(ls.get('zf-join',''));peerStatus()},5000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(peer&&peer.disconnected)try{peer.reconnect()}catch{};if(joinPeer&&joinPeer.disconnected)try{joinPeer.reconnect()}catch{}}});
+}
+
+/* ---------- Start ---------- */
+loadLocal();route();setStep();
+(async()=>{
+  if(!window.claude||!claude.use){startPeer();return}
+  const [d,u,r]=await Promise.all([claude.use('db').catch(()=>null),claude.use('user').catch(()=>null),claude.use('room').catch(()=>null)]);
+  if(d&&u){try{uid=await u.id()}catch{}}
+  if(d&&uid){db=d;let first=true;const timer=setTimeout(()=>{if(first)$('#storeTxt').textContent='Prüfbuch-Speicher noch nicht erreichbar – Einträge werden lokal gehalten.'},10000);
+    db.collection('data/users/'+uid).orderBy('t','desc').limit(1000).onSnapshot(snap=>{
+      if(first){first=false;useLocal=false;clearTimeout(timer);
+        // lokale Einträge aus der Zeit ohne Verbindung nachtragen
+        const local=[...docs.entries()];const remote=new Set(snap.docs.map(x=>x.id));
+        (async()=>{for(const[k,v]of local)if(!remote.has(k)){try{await db.collection('data/users/'+uid).doc(k).set(v)}catch{}}ls.set('zf-docs',{})})();
+        $('#storeTxt').textContent='Jeder Schuss wird mit Datum, Uhrzeit, Ringwert, Lage und Bildausschnitt in deinem Konto gespeichert – auf beiden Handys sichtbar.'}
+      for(const ch of snap.docChanges()){if(ch.type==='removed')docs.delete(ch.doc.id);else docs.set(ch.doc.id,ch.doc.data())}
+      if(!curSer||!docs.has(curSer)){const s=series()[0];if(s&&Date.now()-s.t<6*3600e3&&$('#v-scheibe').hidden)curSer=s.id}
+      renderAll()},e=>{$('#storeTxt').textContent='Prüfbuch-Speicher getrennt – neue Einträge bleiben auf diesem Gerät.';useLocal=true});
+  }else setConn(false,'nur dieses Gerät');
+  if(r){room=r;
+    r.onConnection(on=>{const n=r.peers().length;setConn(on,on?(n>1?`verbunden (${n} Geräte)`:'wartet auf 2. Handy'):'verbindet neu …')},()=>setConn(false,'nur dieses Gerät'));
+    r.presence({role:'geraet'}).catch(()=>{});r.onPeers(ch=>{const n=ch.peers.length;if(r.connected())setConn(true,n>1?`verbunden (${n} Geräte)`:'wartet auf 2. Handy')});
+    r.on('hit',m=>{if(m.sameTab)return;if(takeHit(m.data)){try{navigator.vibrate&&navigator.vibrate([60,40,60])}catch{}}renderAll()});
+    r.onPeers(ch=>{let ch2=false;for(const p of [...ch.joined,...ch.updated])if(!p.sameTab&&p.presence&&p.presence.last)ch2=takeHit(p.presence.last)||ch2;if(ch2)renderAll()});
+    r.on('del',m=>{if(m.sameTab||!m.data||typeof m.data.id!=='string')return;docs.delete(m.data.id);renderAll()});
+  }
+})();
+}
+</script>
+</body>
+</html>
